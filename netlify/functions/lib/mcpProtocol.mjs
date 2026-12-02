@@ -2,13 +2,19 @@
  * Stateless MCP JSON-RPC (Streamable HTTP) — tools for staff CRM access.
  */
 
+import {
+  DEAL_STATUS_FILTERS,
+  LEAD_ACTIVITY_TYPES,
+  LEAD_STATUS_FILTERS,
+} from './mcpSalesConstants.mjs';
+
 export const MCP_SERVER_INFO = {
   name: 'ignite-flame',
   version: '1.4.0',
 };
 
 export const MCP_INSTRUCTIONS = [
-  'Ignite Flame CRM — staff-only access to clients, retainers, todos, notes, time, expenses, and document links.',
+  'Ignite Flame CRM — staff-only access to clients, retainers, todos, notes, time, expenses, document links, and the sales pipeline (leads, deals, lead activity).',
   'Prefer search_clients before get_client when you only have a partial name.',
   'Use get_client_notes / create_client_note for staff internal notes (not in the client portal).',
   'Use create_todo for new tasks (assignees, dueDate, estimatedHours, estimatedExpense, pinned, recurrenceMode, subtasks).',
@@ -19,7 +25,9 @@ export const MCP_INSTRUCTIONS = [
   'Use log_time for completed manual time entries (max 12h). Use log_expense for CAD/USD costs. Use log_perplexity_credits for Computer credit usage (stored as expenses).',
   'Use link_document to attach a Drive file id/URL or bookmark a URL on the client (no raw file upload).',
   'Retainer category is required for time/expense/create_todo writes — match an enabled category from get_client.',
-  'Never invent client IDs; never delete data.',
+  'Sales: get_sales_pipeline for stages, totals, and follow-up hints; list_leads/get_lead and list_deals/get_deal to find records; create_lead (duplicates are rejected, use update_lead instead), update_lead, log_lead_activity, create_deal (one open deal per lead unless allowDuplicate), update_deal (stageId moves a deal), add_deal_note.',
+  'Sales writes never delete or archive, and never convert a lead to a client. Those stay in the app.',
+  'Never invent client, lead, or deal IDs; never delete data.',
 ].join(' ');
 
 const TODO_RECURRENCE_PROP = {
@@ -506,6 +514,257 @@ const TOOLS = [
       idempotentHint: false,
     },
   },
+  {
+    name: 'get_sales_pipeline',
+    description:
+      'Sales pipeline overview: stages, open deal count and amount, won/lost counts, and rule-based follow-up hints (stale deals, overdue close dates). Optional ownerEmail limits deals to one owner.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ownerEmail: { type: 'string', description: 'Only deals owned by this staff email' },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'list_leads',
+    description:
+      'Search sales leads by company, website, phone, or primary contact. Defaults to open leads, most recently active first. Returns compact summaries with open deal ids.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Company, website, phone, or contact fragment' },
+        status: {
+          type: 'string',
+          enum: LEAD_STATUS_FILTERS,
+          description: 'open (default), converted, archived, or all',
+        },
+        ownerEmail: { type: 'string', description: 'Only leads owned by this staff email' },
+        limit: { type: 'number', description: 'Max results (1–50, default 20)' },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'get_lead',
+    description:
+      'One lead by id with full profile, primary and extra contacts, notes, its deals, and the most recent activity timeline entries.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        leadId: { type: 'string', description: 'Lead document id from list_leads' },
+      },
+      required: ['leadId'],
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'list_deals',
+    description:
+      'List sales deals with stage, amount, owner, close date, idle days, linked lead/client, and recent notes. Defaults to open deals, most recently active first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'string',
+          enum: DEAL_STATUS_FILTERS,
+          description: 'open (default), won, lost, closed, or all',
+        },
+        stage: { type: 'string', description: 'Stage id or label, e.g. proposal_sent or "Proposal Sent"' },
+        ownerEmail: { type: 'string' },
+        leadId: { type: 'string' },
+        clientId: { type: 'string' },
+        limit: { type: 'number', description: 'Max results (1–50, default 20)' },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'get_deal',
+    description:
+      'One deal by id with stage history fields, linked lead or client contact, and its notes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dealId: { type: 'string', description: 'Deal document id from list_deals' },
+      },
+      required: ['dealId'],
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'create_lead',
+    description:
+      'Create a new open sales lead (prospect company). Rejects a duplicate company name that is not archived; use update_lead or log_lead_activity on the existing lead instead.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        companyName: { type: 'string', description: 'Prospect company name (required)' },
+        website: { type: 'string' },
+        phone: { type: 'string' },
+        notes: { type: 'string', description: 'Internal notes about the prospect' },
+        ownerEmail: { type: 'string', description: 'Staff email who owns the lead' },
+        contactName: { type: 'string', description: 'Primary contact name' },
+        contactEmail: { type: 'string' },
+        contactPhone: { type: 'string' },
+        contactTitle: { type: 'string' },
+        industry: { type: 'string' },
+        companyDescription: { type: 'string' },
+        address: { type: 'string' },
+        city: { type: 'string' },
+        region: { type: 'string' },
+        postalCode: { type: 'string' },
+        country: { type: 'string' },
+        linkedinUrl: { type: 'string' },
+        facebookUrl: { type: 'string' },
+        instagramUrl: { type: 'string' },
+        twitterUrl: { type: 'string' },
+        googleBusinessProfileUrl: { type: 'string' },
+      },
+      required: ['companyName'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: false,
+    },
+  },
+  {
+    name: 'update_lead',
+    description:
+      'Update an existing lead. Only fields you pass change. notes replaces the internal notes; appendNotes adds to them. Contact fields update the primary contact. Cannot change status (convert/archive stay in the app).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        leadId: { type: 'string' },
+        companyName: { type: 'string' },
+        website: { type: 'string' },
+        phone: { type: 'string' },
+        ownerEmail: { type: 'string' },
+        notes: { type: 'string', description: 'Replace internal notes' },
+        appendNotes: { type: 'string', description: 'Append to internal notes' },
+        contactName: { type: 'string' },
+        contactEmail: { type: 'string' },
+        contactPhone: { type: 'string' },
+        contactTitle: { type: 'string' },
+        industry: { type: 'string' },
+        companyDescription: { type: 'string' },
+        address: { type: 'string' },
+        city: { type: 'string' },
+        region: { type: 'string' },
+        postalCode: { type: 'string' },
+        country: { type: 'string' },
+        linkedinUrl: { type: 'string' },
+        facebookUrl: { type: 'string' },
+        instagramUrl: { type: 'string' },
+        twitterUrl: { type: 'string' },
+        googleBusinessProfileUrl: { type: 'string' },
+      },
+      required: ['leadId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: false,
+    },
+  },
+  {
+    name: 'log_lead_activity',
+    description:
+      'Log an outbound touch on a lead to its activity timeline (call, email sent, meeting, note, etc.) and bump the lead’s last-activity time. Log the email or call here after it happens.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        leadId: { type: 'string' },
+        type: {
+          type: 'string',
+          enum: LEAD_ACTIVITY_TYPES,
+          description: 'Activity type (default note)',
+        },
+        title: { type: 'string', description: 'Short label, e.g. "Intro email"' },
+        body: { type: 'string', description: 'What was said, sent, or decided' },
+        occurredAt: { type: 'string', description: 'ISO date-time if logging something in the past' },
+        actorEmail: { type: 'string', description: 'Attribution email for the activity log' },
+      },
+      required: ['leadId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: false,
+    },
+  },
+  {
+    name: 'create_deal',
+    description:
+      'Create a sales deal linked to exactly one lead or client. Defaults to the first pipeline stage. A lead with an open deal is rejected unless allowDuplicate=true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        leadId: { type: 'string' },
+        clientId: { type: 'string' },
+        name: { type: 'string', description: 'Deal name (defaults to the lead or client name)' },
+        amount: { type: 'number', description: 'Deal value in USD (default 0)' },
+        stageId: { type: 'string', description: 'Pipeline stage id or label (default first stage)' },
+        ownerEmail: { type: 'string' },
+        closeDate: { type: 'string', description: 'Expected close date, YYYY-MM-DD' },
+        allowDuplicate: { type: 'boolean', description: 'Allow a second open deal on the same lead' },
+      },
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: false,
+    },
+  },
+  {
+    name: 'update_deal',
+    description:
+      'Update a deal. Only fields you pass change. Pass stageId to move it through the pipeline (use list stage ids from get_sales_pipeline). Set closeDate to null to clear it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dealId: { type: 'string' },
+        name: { type: 'string' },
+        amount: { type: 'number' },
+        stageId: { type: 'string', description: 'Stage id or label' },
+        ownerEmail: { type: 'string' },
+        closeDate: { type: 'string', description: 'YYYY-MM-DD, or null to clear' },
+        lostReason: { type: 'string', description: 'Only kept while the deal is in a lost stage' },
+      },
+      required: ['dealId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: false,
+    },
+  },
+  {
+    name: 'add_deal_note',
+    description:
+      'Add an internal note to a deal’s notes thread. Also counts as deal activity.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dealId: { type: 'string' },
+        text: { type: 'string', description: 'Note body' },
+        actorEmail: { type: 'string', description: 'Attribution email for the note author' },
+      },
+      required: ['dealId', 'text'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: false,
+    },
+  },
 ];
 
 function textResult(payload, isError = false) {
@@ -717,6 +976,50 @@ export async function callMcpTool(name, args = {}) {
       const writes = await import('./mcpClientWrites.mjs');
       const result = await writes.completeTodo(client, args);
       return textResult(result);
+    }
+    case 'get_sales_pipeline': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.getSalesPipeline(args));
+    }
+    case 'list_leads': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.listLeads(args));
+    }
+    case 'get_lead': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.getLead(args));
+    }
+    case 'list_deals': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.listDeals(args));
+    }
+    case 'get_deal': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.getDeal(args));
+    }
+    case 'create_lead': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.createLead(args));
+    }
+    case 'update_lead': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.updateLead(args));
+    }
+    case 'log_lead_activity': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.logLeadActivity(args));
+    }
+    case 'create_deal': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.createDeal(args));
+    }
+    case 'update_deal': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.updateDeal(args));
+    }
+    case 'add_deal_note': {
+      const sales = await import('./mcpSales.mjs');
+      return textResult(await sales.addDealNote(args));
     }
     default: {
       const err = new Error(`Unknown tool: ${tool}`);
