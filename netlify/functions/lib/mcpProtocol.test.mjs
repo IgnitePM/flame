@@ -21,20 +21,31 @@ describe('listMcpTools', () => {
     const { tools } = listMcpTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
+      'add_deal_note',
       'add_subtask',
       'add_todo_comment',
       'complete_todo',
       'create_client_note',
+      'create_deal',
+      'create_lead',
       'create_todo',
       'get_client',
       'get_client_notes',
+      'get_deal',
+      'get_lead',
       'get_retainer_usage',
+      'get_sales_pipeline',
       'link_document',
+      'list_deals',
+      'list_leads',
       'list_open_todos',
       'log_expense',
+      'log_lead_activity',
       'log_perplexity_credits',
       'log_time',
       'search_clients',
+      'update_deal',
+      'update_lead',
       'update_todo',
       'update_todo_due_date',
     ]);
@@ -45,6 +56,49 @@ describe('listMcpTools', () => {
     assert.ok(byName.create_todo.inputSchema.properties.recurrenceMode);
     assert.equal(byName.log_time.annotations.readOnlyHint, false);
     assert.equal(byName.link_document.annotations.readOnlyHint, false);
+  });
+
+  it('marks sales reads read-only and sales writes as writes', () => {
+    const { tools } = listMcpTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+    for (const name of [
+      'get_sales_pipeline',
+      'list_leads',
+      'get_lead',
+      'list_deals',
+      'get_deal',
+    ]) {
+      assert.equal(byName[name].annotations.readOnlyHint, true, name);
+    }
+    for (const name of [
+      'create_lead',
+      'update_lead',
+      'log_lead_activity',
+      'create_deal',
+      'update_deal',
+      'add_deal_note',
+    ]) {
+      assert.equal(byName[name].annotations.readOnlyHint, false, name);
+    }
+    assert.deepEqual(byName.list_leads.inputSchema.properties.status.enum, [
+      'open',
+      'converted',
+      'archived',
+      'all',
+    ]);
+    assert.deepEqual(byName.log_lead_activity.inputSchema.properties.type.enum, [
+      'note',
+      'call',
+      'meeting',
+      'email_sent',
+      'email_received',
+      'tag',
+    ]);
+  });
+
+  it('exposes no sales tool that deletes or archives', () => {
+    const names = listMcpTools().tools.map((t) => t.name);
+    assert.equal(names.some((n) => /delete|archive|convert/i.test(n)), false);
   });
 });
 
@@ -64,7 +118,7 @@ describe('dispatchMcpJsonRpc', () => {
       method: 'tools/list',
     });
     assert.equal(res.status, 200);
-    assert.equal(res.body.result.tools.length, 16);
+    assert.equal(res.body.result.tools.length, 27);
   });
 
   it('returns tool error for unknown tool', async () => {

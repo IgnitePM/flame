@@ -1,10 +1,15 @@
 import { mcpApiKeyConfigured, verifyMcpApiKey } from './lib/mcpAuth.mjs';
-import { dispatchMcpJsonRpc, MCP_SERVER_INFO } from './lib/mcpProtocol.mjs';
+import {
+  dispatchMcpJsonRpc,
+  listMcpTools,
+  MCP_SERVER_INFO,
+} from './lib/mcpProtocol.mjs';
 
 /**
  * Staff-only Perplexity Computer MCP connector.
- * Reads + writes: notes, todos/subtasks, time, expenses/credits, document links.
- * No deletes / no raw file byte uploads.
+ * Reads + writes: notes, todos/subtasks, time, expenses/credits, document links,
+ * and the sales pipeline (leads, deals, lead activity).
+ * No deletes / no archiving / no raw file byte uploads.
  *
  * URL (production):
  *   https://<your-site>/.netlify/functions/mcp-perplexity
@@ -69,41 +74,17 @@ export default async (req) => {
     if (!auth.ok) {
       return unauthorized(auth.status, auth.error, baseHeaders);
     }
+    const tools = listMcpTools().tools;
     return new Response(
       JSON.stringify({
         ok: true,
         server: MCP_SERVER_INFO,
         transport: 'streamable-http',
-        tools: [
-          'search_clients',
-          'get_client',
-          'get_client_notes',
-          'list_open_todos',
-          'get_retainer_usage',
-          'create_client_note',
-          'create_todo',
-          'add_subtask',
-          'update_todo_due_date',
-          'log_time',
-          'log_expense',
-          'log_perplexity_credits',
-          'link_document',
-          'add_todo_comment',
-          'complete_todo',
-        ],
+        tools: tools.map((t) => t.name),
         readOnly: false,
-        canWrite: [
-          'create_client_note',
-          'create_todo',
-          'add_subtask',
-          'update_todo_due_date',
-          'log_time',
-          'log_expense',
-          'log_perplexity_credits',
-          'link_document',
-          'add_todo_comment',
-          'complete_todo',
-        ],
+        canWrite: tools
+          .filter((t) => t.annotations?.readOnlyHint === false)
+          .map((t) => t.name),
       }),
       { status: 200, headers: baseHeaders },
     );
@@ -150,6 +131,8 @@ export default async (req) => {
   audit(toolName, {
     rpc: method || null,
     clientId: message?.params?.arguments?.clientId || null,
+    leadId: message?.params?.arguments?.leadId || null,
+    dealId: message?.params?.arguments?.dealId || null,
   });
 
   const { status, body } = await dispatchMcpJsonRpc(message);
