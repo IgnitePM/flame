@@ -8,7 +8,8 @@ import {
 /**
  * Staff-only Perplexity Computer MCP connector.
  * Reads + writes: notes, todos/subtasks, time, expenses/credits, document links,
- * and the sales pipeline (leads, deals, lead activity).
+ * and the sales pipeline (leads, deals, lead activity); read-only staff
+ * timesheets, client time logs, completed tasks, and timesheet audit tools.
  * No deletes / no archiving / no raw file byte uploads.
  *
  * URL (production):

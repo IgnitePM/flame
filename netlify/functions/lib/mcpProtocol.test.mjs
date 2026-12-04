@@ -35,10 +35,15 @@ describe('listMcpTools', () => {
       'get_lead',
       'get_retainer_usage',
       'get_sales_pipeline',
+      'get_timesheet_audit',
       'link_document',
+      'list_completed_todos',
       'list_deals',
       'list_leads',
       'list_open_todos',
+      'list_staff',
+      'list_staff_timesheets',
+      'list_time_logs',
       'log_expense',
       'log_lead_activity',
       'log_perplexity_credits',
@@ -100,6 +105,25 @@ describe('listMcpTools', () => {
     const names = listMcpTools().tools.map((t) => t.name);
     assert.equal(names.some((n) => /delete|archive|convert/i.test(n)), false);
   });
+
+  it('marks all time-tracking audit tools as read-only', () => {
+    const { tools } = listMcpTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+    for (const name of [
+      'list_staff',
+      'get_timesheet_audit',
+      'list_staff_timesheets',
+      'list_time_logs',
+      'list_completed_todos',
+    ]) {
+      assert.equal(byName[name].annotations.readOnlyHint, true, name);
+      assert.equal(byName[name].annotations.destructiveHint, false, name);
+    }
+    assert.deepEqual(
+      byName.list_staff_timesheets.inputSchema.properties.status.enum,
+      ['all', 'active', 'break', 'completed'],
+    );
+  });
 });
 
 describe('dispatchMcpJsonRpc', () => {
@@ -118,7 +142,22 @@ describe('dispatchMcpJsonRpc', () => {
       method: 'tools/list',
     });
     assert.equal(res.status, 200);
-    assert.equal(res.body.result.tools.length, 27);
+    assert.equal(res.body.result.tools.length, 32);
+  });
+
+  it('validates bad dates on get_timesheet_audit before touching Firestore', async () => {
+    const res = await dispatchMcpJsonRpc({
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'tools/call',
+      params: {
+        name: 'get_timesheet_audit',
+        arguments: { startDate: '2026-02-31' },
+      },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.result.isError, true);
+    assert.match(res.body.result.content[0].text, /valid calendar date/i);
   });
 
   it('returns tool error for unknown tool', async () => {

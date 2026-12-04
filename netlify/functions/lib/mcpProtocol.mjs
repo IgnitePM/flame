@@ -7,14 +7,15 @@ import {
   LEAD_ACTIVITY_TYPES,
   LEAD_STATUS_FILTERS,
 } from './mcpSalesConstants.mjs';
+import { SHIFT_STATUS_FILTERS } from './mcpTimeTrackingConstants.mjs';
 
 export const MCP_SERVER_INFO = {
   name: 'ignite-flame',
-  version: '1.4.0',
+  version: '1.5.0',
 };
 
 export const MCP_INSTRUCTIONS = [
-  'Ignite Flame CRM — staff-only access to clients, retainers, todos, notes, time, expenses, document links, and the sales pipeline (leads, deals, lead activity).',
+  'Ignite Flame CRM — staff-only access to clients, retainers, todos, notes, time, expenses, document links, staff timesheet/time-tracking audits, and the sales pipeline (leads, deals, lead activity).',
   'Prefer search_clients before get_client when you only have a partial name.',
   'Use get_client_notes / create_client_note for staff internal notes (not in the client portal).',
   'Use create_todo for new tasks (assignees, dueDate, estimatedHours, estimatedExpense, pinned, recurrenceMode, subtasks).',
@@ -25,6 +26,7 @@ export const MCP_INSTRUCTIONS = [
   'Use log_time for completed manual time entries (max 12h). Use log_expense for CAD/USD costs. Use log_perplexity_credits for Computer credit usage (stored as expenses).',
   'Use link_document to attach a Drive file id/URL or bookmark a URL on the client (no raw file upload).',
   'Retainer category is required for time/expense/create_todo writes — match an enabled category from get_client.',
+  'Time tracking & timesheet audits (read-only): list_staff for the staff directory; get_timesheet_audit for per-staff shift hours vs logged client hours, utilization, overlaps, idle auto-clock-outs, missing notes, and anomalies; list_staff_timesheets for shift-by-shift details with linked client timers, notes, and completed tasks; list_time_logs for individual client time entries; list_completed_todos for completed tasks/subtasks with comments and same-day time logs. Dates use YYYY-MM-DD in America/Toronto.',
   'Sales: get_sales_pipeline for stages, totals, and follow-up hints; list_leads/get_lead and list_deals/get_deal to find records; create_lead (duplicates are rejected, use update_lead instead), update_lead, log_lead_activity, create_deal (one open deal per lead unless allowDuplicate), update_deal (stageId moves a deal), add_deal_note.',
   'Sales writes never delete or archive, and never convert a lead to a client. Those stay in the app.',
   'Never invent client, lead, or deal IDs; never delete data.',
@@ -765,6 +767,180 @@ const TOOLS = [
       idempotentHint: false,
     },
   },
+  {
+    name: 'list_staff',
+    description:
+      'List staff members from the CRM directory (displayName, email, role, disabled). Excludes service accounts (digest-bot) and disabled staff by default.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        includeDisabled: {
+          type: 'boolean',
+          description: 'Include soft-deactivated staff (default false)',
+        },
+        includeServiceAccounts: {
+          type: 'boolean',
+          description: 'Include digest-bot service accounts (default false)',
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'get_timesheet_audit',
+    description:
+      'Cross-reference staff clocked shifts (timesheets) against logged client time (taskLogs) over a date range (default last 14 days, America/Toronto). Returns per-staff totals, client breakdown, unallocated shift time, utilization %, manual entries, missing notes, idle auto-clock-outs, forced clock-outs, overlapping continuous timers, out-of-window tasks, unassigned tasks, and rule-based anomaly summaries.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        startDate: {
+          type: 'string',
+          description: 'Start date in YYYY-MM-DD (America/Toronto, default 14 days ago)',
+        },
+        endDate: {
+          type: 'string',
+          description: 'End date in YYYY-MM-DD (America/Toronto, default today)',
+        },
+        days: {
+          type: 'number',
+          description: 'Number of days when startDate is omitted (1–180, default 14)',
+        },
+        staff: {
+          type: 'string',
+          description: 'Optional staff name, email, handle, or userId filter',
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'list_staff_timesheets',
+    description:
+      'Detailed shift-by-shift staff timesheets (newest first) with clock-in/out times, break hours, linked client time logs, progress notes, anomaly flags, and checklist tasks completed during each session.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        startDate: {
+          type: 'string',
+          description: 'Start date in YYYY-MM-DD (America/Toronto, default 14 days ago)',
+        },
+        endDate: {
+          type: 'string',
+          description: 'End date in YYYY-MM-DD (America/Toronto, default today)',
+        },
+        days: {
+          type: 'number',
+          description: 'Number of days when startDate is omitted (1–180, default 14)',
+        },
+        staff: {
+          type: 'string',
+          description: 'Optional staff name, email, handle, or userId filter',
+        },
+        status: {
+          type: 'string',
+          enum: SHIFT_STATUS_FILTERS,
+          description: 'Filter by shift status: all (default), active, break, or completed',
+        },
+        flaggedOnly: {
+          type: 'boolean',
+          description: 'Only return shifts with one or more audit flags (default false)',
+        },
+        includeCompletedTodos: {
+          type: 'boolean',
+          description: 'Attach tasks/subtasks completed during each client timer (default true)',
+        },
+        limit: {
+          type: 'number',
+          description: 'Max shifts returned (1–100, default 30)',
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'list_time_logs',
+    description:
+      'List logged client time entries (taskLogs, newest first) with staff member, client, retainer category or project, duration, progress notes, manual/auto-stopped markers, shift window checks, and tasks completed during each session.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        startDate: {
+          type: 'string',
+          description: 'Start date in YYYY-MM-DD (America/Toronto, default 14 days ago)',
+        },
+        endDate: {
+          type: 'string',
+          description: 'End date in YYYY-MM-DD (America/Toronto, default today)',
+        },
+        days: {
+          type: 'number',
+          description: 'Number of days when startDate is omitted (1–180, default 14)',
+        },
+        clientId: { type: 'string', description: 'Optional Firestore client id filter' },
+        clientName: { type: 'string', description: 'Optional client name fragment filter' },
+        name: { type: 'string', description: 'Alias for clientName' },
+        staff: {
+          type: 'string',
+          description: 'Optional staff name, email, handle, or userId filter',
+        },
+        manualOnly: {
+          type: 'boolean',
+          description: 'Only return manually logged entries (default false)',
+        },
+        missingNotesOnly: {
+          type: 'boolean',
+          description: 'Only return entries with empty progress notes (default false)',
+        },
+        includeCompletedTodos: {
+          type: 'boolean',
+          description: 'Attach tasks/subtasks completed during each entry (default true)',
+        },
+        limit: {
+          type: 'number',
+          description: 'Max entries returned (1–100, default 50)',
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'list_completed_todos',
+    description:
+      'List tasks and subtasks marked complete within a date range across clients (newest first), including assignees, estimates, task comments/notes, and same-day client time logs for cross-referencing completed work against billed time.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        startDate: {
+          type: 'string',
+          description: 'Start date in YYYY-MM-DD (America/Toronto, default 14 days ago)',
+        },
+        endDate: {
+          type: 'string',
+          description: 'End date in YYYY-MM-DD (America/Toronto, default today)',
+        },
+        days: {
+          type: 'number',
+          description: 'Number of days when startDate is omitted (1–180, default 14)',
+        },
+        clientId: { type: 'string', description: 'Optional Firestore client id filter' },
+        clientName: { type: 'string', description: 'Optional client name fragment filter' },
+        name: { type: 'string', description: 'Alias for clientName' },
+        staff: {
+          type: 'string',
+          description: 'Optional staff name/email filter (matches task assignees or active timer at completion)',
+        },
+        includeSubtasks: {
+          type: 'boolean',
+          description: 'Include completed subtasks (default true)',
+        },
+        limit: {
+          type: 'number',
+          description: 'Max completed items returned (1–100, default 50)',
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
 ];
 
 function textResult(payload, isError = false) {
@@ -1020,6 +1196,26 @@ export async function callMcpTool(name, args = {}) {
     case 'add_deal_note': {
       const sales = await import('./mcpSales.mjs');
       return textResult(await sales.addDealNote(args));
+    }
+    case 'list_staff': {
+      const tt = await import('./mcpTimeTracking.mjs');
+      return textResult(await tt.listStaff(args));
+    }
+    case 'get_timesheet_audit': {
+      const tt = await import('./mcpTimeTracking.mjs');
+      return textResult(await tt.getTimesheetAudit(args));
+    }
+    case 'list_staff_timesheets': {
+      const tt = await import('./mcpTimeTracking.mjs');
+      return textResult(await tt.listStaffTimesheets(args));
+    }
+    case 'list_time_logs': {
+      const tt = await import('./mcpTimeTracking.mjs');
+      return textResult(await tt.listTimeLogs(args));
+    }
+    case 'list_completed_todos': {
+      const tt = await import('./mcpTimeTracking.mjs');
+      return textResult(await tt.listCompletedTodos(args));
     }
     default: {
       const err = new Error(`Unknown tool: ${tool}`);
