@@ -114,6 +114,7 @@ import {
   isTaskOutsideShiftWindow,
 } from '../utils/shiftTaskAssociation.js';
 import ClientProfileSummary from './ClientProfileSummary.jsx';
+import CompanyWorkspace from '../brand/CompanyWorkspace.jsx';
 import ClientFilesPanel from './ClientFilesPanel.jsx';
 import ClientMessagesPanel from './ClientMessagesPanel.jsx';
 import ClientReviewsPanel from './ClientReviewsPanel.jsx';
@@ -186,6 +187,7 @@ function parseClientSubTabFromSearch(search) {
     return 'approvals';
   if (t === 'files' || t === 'drive') return 'files';
   if (t === 'analytics' || t === 'seo' || t === 'website') return 'analytics';
+  if (t === 'company' || t === 'brand') return 'company';
   return 'summary';
 }
 
@@ -5043,6 +5045,8 @@ const AdminDashboard = ({
                 !isClientPage || clientDetailSubTab === 'cycle_activity';
               const showClientAnalytics =
                 isClientPage && clientDetailSubTab === 'analytics';
+              const showClientCompany =
+                isClientPage && clientDetailSubTab === 'company';
               const offset = clientCycleOffsets[c.id] ?? 0;
               const minCycleOffset = (() => {
                 if (!c.clientStartDate) return -1e9;
@@ -5330,6 +5334,7 @@ const AdminDashboard = ({
                       {(() => {
                         const clientSectionTabs = [
                           { id: 'summary', label: 'Summary' },
+                          { id: 'company', label: 'Company' },
                           { id: 'emails', label: 'Emails' },
                           { id: 'messages', label: 'Messages' },
                           { id: 'approvals', label: 'Approvals' },
@@ -6043,6 +6048,23 @@ const AdminDashboard = ({
                           canShare={!isRestrictedStaff}
                         />
                       </div>
+                    )}
+
+                    {isClientPage && showClientCompany && (
+                      <CompanyWorkspace
+                        client={c}
+                        user={user}
+                        mode="staff"
+                        readOnly={isRestrictedStaff}
+                        profile={
+                          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                            <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                              Company profile
+                            </h5>
+                            <ClientProfileSummary client={c} />
+                          </div>
+                        }
+                      />
                     )}
 
                     {isClientPage && showClientAnalytics && (

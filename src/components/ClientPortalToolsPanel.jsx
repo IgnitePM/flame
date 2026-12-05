@@ -6,9 +6,9 @@ import { loadPortalToolSave, savePortalToolSave } from '../portalTools/toolSave.
 /**
  * Portal Tools tab — hosts pluggable mini-apps registered in portalTools/registry.js.
  */
-export default function ClientPortalToolsPanel({ client, user }) {
+export default function ClientPortalToolsPanel({ client, user, initialToolId = null, lockTool = false }) {
   const tools = listEnabledPortalTools();
-  const [activeToolId, setActiveToolId] = useState(null);
+  const [activeToolId, setActiveToolId] = useState(initialToolId);
   const [saved, setSaved] = useState(null);
   const [saveLoaded, setSaveLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -90,6 +90,7 @@ export default function ClientPortalToolsPanel({ client, user }) {
     const fullBleed = activeTool.fullBleed === true;
     return (
       <div className="space-y-4">
+        {!lockTool ? (
         <button
           type="button"
           onClick={() => {
@@ -102,6 +103,7 @@ export default function ClientPortalToolsPanel({ client, user }) {
           <ArrowLeft className="w-3.5 h-3.5" />
           All tools
         </button>
+        ) : null}
         {fullBleed ? (
           <div className="space-y-2">
             {(loadError || saveMessage || saved?.updatedAt) && (
