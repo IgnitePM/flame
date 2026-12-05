@@ -244,6 +244,7 @@ function RedirectStaffWorkspaceClientToAdmin() {
 // Use `custom_projects` (not `projects`) for ?tab= to avoid clashes with routers/proxies treating "projects" specially.
 const CLIENT_PAGE_TABS = [
   'summary',
+  'company',
   'emails',
   'messages',
   'approvals',

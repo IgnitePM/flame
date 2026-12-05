@@ -28,6 +28,7 @@ import ClientPortalFilesPanel from './ClientPortalFilesPanel.jsx';
 import PortalTaskRequestForm from './PortalTaskRequestForm.jsx';
 import PortalCompanyProfilePanel from './PortalCompanyProfilePanel.jsx';
 import ClientPortalToolsPanel from './ClientPortalToolsPanel.jsx';
+import CompanyWorkspace from '../brand/CompanyWorkspace.jsx';
 import ClientPortalAnalyticsPanel from './ClientPortalAnalyticsPanel.jsx';
 import ClientPortalFeedbackModal from './ClientPortalFeedbackModal.jsx';
 import PortalClientTodoItem from './PortalClientTodoItem.jsx';
@@ -676,7 +677,12 @@ const ClientPortal = ({
         ) : null}
 
         {portalSection === 'company' ? (
-          <PortalCompanyProfilePanel client={clientProfile} />
+          <CompanyWorkspace
+            client={clientProfile}
+            user={user || auth?.currentUser || null}
+            mode="portal"
+            profile={<PortalCompanyProfilePanel client={clientProfile} />}
+          />
         ) : null}
 
         {portalSection === 'tools' ? (
