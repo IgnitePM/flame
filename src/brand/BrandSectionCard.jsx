@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, Lightbulb, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { Check, ChevronDown, Download, FileText, Lightbulb, Loader2, Plus, Save, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { normalizeHex, sectionHasContent } from './brandSections.js';
 
 const inputClass =
@@ -15,14 +15,15 @@ function sameValue(a, b) {
  * One brand section: title, description, "what to include" ideas, editor, Save and AI help.
  * AI output is shown as a suggestion first; nothing is overwritten until the user accepts and saves.
  */
-export default function BrandSectionCard({ def, saved, onSave, onAi, readOnly = false }) {
+export default function BrandSectionCard({ def, saved, onSave, onAi, onUpload, readOnly = false }) {
   const isColors = def.type === 'colors';
   const initial = useMemo(
     () => ({
       text: String(saved?.text || ''),
       colors: isColors ? (Array.isArray(saved?.colors) && saved.colors.length ? saved.colors : [emptyColor()]) : undefined,
     }),
-    [saved, isColors],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [saved?.text, JSON.stringify(saved?.colors || null), isColors],
   );
   const [draft, setDraft] = useState(initial);
   const [showIdeas, setShowIdeas] = useState(!sectionHasContent(def, saved));
@@ -33,6 +34,41 @@ export default function BrandSectionCard({ def, saved, onSave, onAi, readOnly = 
   const [instruction, setInstruction] = useState('');
   const [useWebsite, setUseWebsite] = useState(true);
   const [suggestion, setSuggestion] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const files = Array.isArray(saved?.files) ? saved.files : [];
+
+  const persistFiles = async (nextFiles) => {
+    await onSave(def.id, { text: String(saved?.text || ''), files: nextFiles });
+  };
+
+  const handleFiles = async (list) => {
+    const picked = Array.from(list || []);
+    if (!picked.length || !onUpload) return;
+    setUploading(true);
+    setMessage('');
+    try {
+      const added = [];
+      for (const f of picked) added.push(await onUpload(def.id, f));
+      await persistFiles([...files, ...added]);
+      setMessage(added.length > 1 ? `${added.length} files uploaded` : 'Uploaded');
+      setTimeout(() => setMessage(''), 2500);
+    } catch (err) {
+      setMessage(err?.message || 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeFile = async (idx) => {
+    const f = files[idx];
+    if (!window.confirm(`Remove ${f?.name || 'this file'} from the brand kit?`)) return;
+    try {
+      await persistFiles(files.filter((_, i) => i !== idx));
+    } catch (err) {
+      setMessage(err?.message || 'Could not remove the file.');
+    }
+  };
 
   useEffect(() => {
     setDraft(initial);
@@ -213,6 +249,98 @@ export default function BrandSectionCard({ def, saved, onSave, onAi, readOnly = 
         </div>
       ) : null}
 
+      {def.uploads ? (
+        <div className="space-y-3">
+          {files.length ? (
+            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+              {files.map((f, i) => {
+                const isImg = /^image\//.test(f.contentType || '');
+                return (
+                  <div key={`${f.url}-${i}`} className="group rounded-xl border border-slate-200 overflow-hidden bg-white">
+                    <div
+                      className="h-28 flex items-center justify-center p-3"
+                      style={{ background: 'repeating-conic-gradient(#f1f5f9 0% 25%, #fff 0% 50%) 50% / 16px 16px' }}
+                    >
+                      {isImg ? (
+                        <img src={f.url} alt={f.name} className="max-h-full max-w-full object-contain" loading="lazy" />
+                      ) : (
+                        <FileText className="h-10 w-10 text-slate-300" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 border-t border-slate-100 px-2 py-1.5">
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-slate-600" title={f.name}>
+                        {f.name}
+                      </span>
+                      <a
+                        href={f.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                        aria-label={`Download ${f.name}`}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                      {!readOnly ? (
+                        <button
+                          type="button"
+                          onClick={() => removeFile(i)}
+                          className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50"
+                          aria-label={`Remove ${f.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+          {!readOnly ? (
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                handleFiles(e.dataTransfer.files);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${
+                dragOver ? 'border-[#fd7414] bg-orange-50' : 'border-slate-200 hover:border-slate-300 bg-slate-50/60'
+              }`}
+            >
+              {uploading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-[#fd7414]" />
+              ) : (
+                <Upload className="h-5 w-5 text-slate-400" />
+              )}
+              <span className="text-sm font-bold text-slate-600">
+                {uploading ? 'Uploading…' : files.length ? 'Upload more logo files' : 'Upload logo files'}
+              </span>
+              <span className="text-xs font-medium text-slate-400">
+                Drag and drop or click. PNG, JPG, SVG, WebP, PDF, AI or EPS, up to 4 MB each.
+              </span>
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.ai,.eps,.svg"
+                className="sr-only"
+                disabled={uploading}
+                onChange={(e) => {
+                  handleFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          ) : !files.length ? (
+            <p className="text-sm text-slate-400 font-medium">No files uploaded yet.</p>
+          ) : null}
+        </div>
+      ) : null}
+
       <textarea
         className={`${inputClass} min-h-[140px] leading-relaxed resize-y`}
         placeholder={def.placeholder}
@@ -324,7 +452,7 @@ export default function BrandSectionCard({ def, saved, onSave, onAi, readOnly = 
             ? `Last saved ${new Date(saved.updatedAt).toLocaleString()}${saved.updatedByEmail ? ` by ${saved.updatedByEmail}` : ''}`
             : 'Not saved yet'}
           {message ? (
-            <span className={`ml-2 font-bold ${message === 'Saved' ? 'text-emerald-600' : 'text-red-500'}`}>{message}</span>
+            <span className={`ml-2 font-bold ${/^(Saved|Uploaded|\d+ files uploaded)$/.test(message) ? 'text-emerald-600' : 'text-red-500'}`}>{message}</span>
           ) : null}
         </p>
         {!readOnly ? (

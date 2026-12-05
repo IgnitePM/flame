@@ -71,6 +71,16 @@ async function signInAndGetDb() {
   return getFirestore(app);
 }
 
+/**
+ * Storage handle signed in as the digest bot (a staff account), so server
+ * functions can write under staff-only Storage paths after verifying callers.
+ */
+export async function getDigestStorage() {
+  await getDigestDb();
+  const { getStorage } = await import('firebase/storage');
+  return getStorage(getApps()[0]);
+}
+
 /** Cached across warm invocations of the same function instance. */
 export function getDigestDb() {
   if (!dbPromise) dbPromise = signInAndGetDb();

@@ -12,6 +12,7 @@
  *   ideas       prompts for what to include (shown as a checklist-style hint)
  *   placeholder textarea placeholder
  *   type        'text' (default) | 'colors'
+ *   uploads     true to allow file uploads (logos etc.), saved as `files`
  */
 
 export const BRAND_AREAS = [
@@ -190,17 +191,19 @@ export const BRAND_SECTIONS = {
   kit: [
     {
       id: 'primary_logo',
+      uploads: true,
       title: 'Primary logo',
       description: 'The main logo and when to use it.',
-      ideas: ['Where the master files live (link)', 'File formats available (SVG, PNG, EPS, AI)', 'Where it should always appear'],
-      placeholder: 'Main logo: [link] Formats: …',
+      ideas: ['Upload the main logo (SVG or PNG with a transparent background is best)', 'Where the master files live (link)', 'File formats available (SVG, PNG, EPS, AI)', 'Where it should always appear'],
+      placeholder: 'Notes on the main logo, where the master files live and when to use it…',
     },
     {
       id: 'logo_variations',
+      uploads: true,
       title: 'Logo variations',
       description: 'Other versions of the logo and sub-brand logos.',
-      ideas: ['Horizontal, stacked and icon-only versions', 'Light and dark background versions', 'Sub-brand or division logos', 'Retired logos not to use'],
-      placeholder: 'Horizontal: … Icon: … Commercial: …',
+      ideas: ['Upload horizontal, stacked and icon-only versions', 'Light and dark background versions', 'Sub-brand or division logos', 'Retired logos not to use (say so in the notes)'],
+      placeholder: 'Which version is which and when to use each…',
     },
     {
       id: 'logo_rules',
@@ -353,6 +356,7 @@ export function areaById(areaId) {
 /** True when a saved section has meaningful content. */
 export function sectionHasContent(def, saved) {
   if (!saved) return false;
+  if (def?.uploads && Array.isArray(saved.files) && saved.files.length) return true;
   if (def?.type === 'colors') {
     const colors = Array.isArray(saved.colors) ? saved.colors : [];
     return colors.some((c) => String(c?.hex || '').trim()) || !!String(saved.text || '').trim();
@@ -382,6 +386,10 @@ export function areaToMarkdown(areaId, sections) {
         lines.push(`- ${c.name || 'Colour'}: ${hex}${c.use ? ` (${c.use})` : ''}`);
       }
       if (saved.colors?.length) lines.push('');
+    }
+    if (Array.isArray(saved.files) && saved.files.length) {
+      for (const f of saved.files) lines.push(`- [${f.name || 'File'}](${f.url})`);
+      lines.push('');
     }
     if (String(saved.text || '').trim()) lines.push(String(saved.text).trim(), '');
   }
