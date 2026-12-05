@@ -1,3 +1,4 @@
+import IgniteWordmark from './components/IgniteWordmark.jsx';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Clock,
@@ -4265,11 +4266,16 @@ export default function App() {
       return <PortalSetPasswordPage />;
     }
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0f0f11] p-6">
-        <div className="bg-white p-10 rounded-[40px] shadow-2xl border border-slate-100 flex flex-col items-center max-w-sm w-full text-center">
-          <div className="w-28 h-28 mb-4 flex items-center justify-center"><IgniteLogo className="w-full h-full object-contain" /></div>
-          <h1 className="text-3xl font-black text-slate-900 mb-1 tracking-tight">Ignite PM</h1>
-          <p className="text-slate-400 font-bold mb-6 uppercase tracking-widest text-[10px]">Internal Workspace TimeTracker</p>
+      <div className="ignite-glow min-h-screen flex flex-col items-center justify-center p-6">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <IgniteWordmark size="lg" />
+          <p className="mt-4 font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            Ignite <span className="text-[#fd7414]">What&apos;s Next.</span>
+          </p>
+        </div>
+        <div className="bg-white p-8 sm:p-10 rounded-[32px] shadow-2xl shadow-black/40 border border-white/10 flex flex-col items-center max-w-sm w-full text-center">
+          <h1 className="text-xl font-bold text-slate-900 mb-1 tracking-tight">Sign in</h1>
+          <p className="text-slate-400 font-bold mb-6 uppercase tracking-widest text-[10px]">Client Portal &amp; Team Workspace</p>
           
           {error && <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm mb-4 font-bold">{error}</div>}
           
@@ -4305,6 +4311,12 @@ export default function App() {
             )}
           </div>
         </div>
+        <p className="mt-6 text-xs font-medium text-white/40">
+          Ignite Performance Marketing ·{' '}
+          <a href="https://ignitepm.com" target="_blank" rel="noreferrer" className="hover:text-white/70">
+            ignitepm.com
+          </a>
+        </p>
       </div>
     );
   }

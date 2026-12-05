@@ -29,6 +29,7 @@ import PortalTaskRequestForm from './PortalTaskRequestForm.jsx';
 import PortalCompanyProfilePanel from './PortalCompanyProfilePanel.jsx';
 import ClientPortalToolsPanel from './ClientPortalToolsPanel.jsx';
 import CompanyWorkspace from '../brand/CompanyWorkspace.jsx';
+import IgniteWordmark from './IgniteWordmark.jsx';
 import ClientPortalAnalyticsPanel from './ClientPortalAnalyticsPanel.jsx';
 import ClientPortalFeedbackModal from './ClientPortalFeedbackModal.jsx';
 import PortalClientTodoItem from './PortalClientTodoItem.jsx';
@@ -570,17 +571,10 @@ const ClientPortal = ({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
-      <nav className="bg-white border-b border-slate-100 sticky top-0 z-40 shadow-sm flex justify-between items-center px-4 sm:px-8 py-3 safe-pt">
-        <div className="flex items-center gap-3 min-w-0">
-          <img
-            src="/logo.png"
-            alt="Ignite Marketing"
-            className="w-10 h-10 object-contain"
-          />
-          <span className="font-black text-xl tracking-tight hidden sm:inline">
-            Ignite Marketing Client Portal
-          </span>
-        </div>
+      <nav className="bg-[#0b0d12] border-b border-white/5 sticky top-0 z-40 shadow-sm flex justify-between items-center px-4 sm:px-8 py-3 safe-pt">
+        <a href="?" className="flex items-center gap-3 min-w-0" aria-label="Ignite client portal home">
+          <IgniteWordmark tone="light" size="md" suffix="Client Portal" />
+        </a>
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <PortalAccountMenu
             client={clientProfile}
@@ -708,17 +702,20 @@ const ClientPortal = ({
           portalEmail={portalEmail}
         />
 
-        <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6 sm:p-8 rounded-[32px] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="ignite-glow text-white p-6 sm:p-8 rounded-[32px] shadow-sm flex flex-col sm:flex-row sm:items-end justify-between gap-5 overflow-hidden">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#fd7414] mb-2">
-              <Calendar className="w-3.5 h-3.5" />
-              Strategy &amp; review
-            </div>
-            <h3 className="font-black text-xl sm:text-2xl tracking-tight">
-              Book a Strategy and Review meeting
-            </h3>
+            <p className="text-[10px] font-black uppercase tracking-widest text-[#fd7414] mb-2">
+              {clientProfile?.name || 'Your workspace'}
+            </p>
+            <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
+              {(() => {
+                const first = String(portalDisplayName || '').trim().split(/\s+/)[0];
+                return first && !first.includes('@') ? `Welcome back, ${first}.` : 'Welcome back.';
+              })()}
+            </h2>
             <p className="text-slate-300 text-sm font-medium mt-2 max-w-xl">
-              Pick a time on Ignite’s calendar. Opens Google’s booking page in a new tab.
+              Here&apos;s what&apos;s happening this month. Want to talk strategy? Book a review with
+              Ignite and pick a time that works for you.
             </p>
           </div>
           <a
@@ -727,7 +724,8 @@ const ClientPortal = ({
             rel="noopener noreferrer"
             className="shrink-0 inline-flex items-center justify-center gap-2 bg-[#fd7414] hover:bg-[#e8680f] text-white px-6 py-4 rounded-2xl text-xs font-black uppercase tracking-widest transition-colors"
           >
-            Book meeting
+            <Calendar className="w-3.5 h-3.5" />
+            Book a strategy review
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>

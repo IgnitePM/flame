@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Lock, RotateCw } from 'lucide-react';
+import IgniteWordmark from './IgniteWordmark.jsx';
 
 /**
  * Public set-password page for portal + staff invites.
@@ -105,8 +106,11 @@ export default function PortalSetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[#0f0f11] p-6">
-      <div className="bg-white p-10 rounded-[40px] shadow-2xl border border-slate-100 flex flex-col items-center max-w-sm w-full text-center">
+    <div className="ignite-glow min-h-screen flex flex-col items-center justify-center p-6">
+      <div className="mb-8">
+        <IgniteWordmark size="lg" />
+      </div>
+      <div className="bg-white p-8 sm:p-10 rounded-[32px] shadow-2xl shadow-black/40 border border-white/10 flex flex-col items-center max-w-sm w-full text-center">
         <div className="w-14 h-14 rounded-2xl bg-[#fd7414]/10 flex items-center justify-center mb-4">
           <Lock className="w-7 h-7 text-[#fd7414]" />
         </div>
@@ -114,7 +118,7 @@ export default function PortalSetPasswordPage() {
           Set up your account
         </h1>
         <p className="text-slate-400 font-bold mb-6 uppercase tracking-widest text-[10px]">
-          {isStaff ? 'Ignite PM · Staff workspace' : 'Ignite PM · Client portal'}
+          {isStaff ? 'Ignite · Team workspace' : 'Ignite · Client portal'}
         </p>
 
         {busy && !done ? (

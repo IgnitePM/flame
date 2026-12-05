@@ -10,7 +10,7 @@ import {
   sectionHasContent,
   sectionsForArea,
 } from './brandSections.js';
-import { BRANDSCRIPT_TOOL_ID, brandAi, loadBrandWorkspace, saveBrandSection } from './brandApi.js';
+import { BRANDSCRIPT_TOOL_ID, brandAi, loadBrandWorkspace, saveBrandSection, uploadBrandFile } from './brandApi.js';
 
 const SUB_TABS = [
   { id: 'profile', label: 'Profile', icon: Building2 },
@@ -304,6 +304,9 @@ export default function CompanyWorkspace({ client, user, profile, mode = 'portal
                   readOnly={readOnly}
                   onSave={(sectionId, value) => handleSave(area.id, sectionId, value)}
                   onAi={(d, opts) => handleAi(area.id, d, opts)}
+                  onUpload={(sectionId, file) =>
+                    uploadBrandFile({ clientId: client.id, sectionId, file, email: user?.email || '' })
+                  }
                 />
               ))}
             </div>
